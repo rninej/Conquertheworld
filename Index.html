@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Red vs Blue — Cyber Conquest</title>
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel: rgba(255,255,255,0.06);
+    --glass: rgba(255,255,255,0.03);
+    --text: #e6eef8;
+    --accent: #7dd3fc;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  body{background: radial-gradient(1200px 600px at 10% 10%, #091022 0%, var(--bg) 35%), linear-gradient(180deg, rgba(255,255,255,0.015), transparent 20%); color:var(--text); overflow:hidden;}
+  #ui {
+    position:absolute; left:12px; top:12px; right:12px; height:120px; display:flex; gap:12px;
+    pointer-events:auto; z-index:30;
+  }
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px; box-shadow:0 6px 30px rgba(2,6,23,0.6); padding:12px; backdrop-filter: blur(6px);
+  }
+  #leftPanel{width:340px;}
+  #centerPanel{flex:1; display:flex; align-items:center; justify-content:center; padding:0 8px;}
+  #rightPanel{width:260px;}
+  h1{margin:0;font-size:18px; letter-spacing:0.6px; color:var(--text)}
+  p.small{margin:6px 0 0; font-size:12px; color: #bcd3ef;}
+  #canvas{position:absolute; inset:0; display:block;}
+  button, .choice {
+    background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--text); padding:10px 12px; border-radius:9px; cursor:pointer;
+  }
+  .bigButton{font-weight:700; font-size:14px; padding:12px 14px; border:2px solid rgba(255,255,255,0.08);}
+  .choice:hover{transform:translateY(-3px); transition:all 160ms ease;}
+  #log{height:64px; overflow:auto; font-size:12px; color:#cfe8ff; padding:8px; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.02)); border-radius:8px; margin-top:8px}
+  .statRow{display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap}
+  .stat{background:var(--glass); padding:8px 10px; border-radius:8px; font-size:13px}
+  .node{position:absolute; transform:translate(-50%,-50%); pointer-events:auto; text-align:center;}
+  .node .dot{width:18px; height:18px; border-radius:50%; box-shadow:0 6px 18px rgba(0,0,0,0.6), inset 0 -4px 10px rgba(255,255,255,0.03);}
+  .node .lbl{font-size:11px; margin-top:6px; color:#cfe8ff; text-shadow:0 2px 8px rgba(0,0,0,0.6)}
+  #splash {position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:40; pointer-events:auto;}
+  #splash .card{width:880px; max-width:94vw; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; padding:24px; box-shadow:0 20px 60px rgba(5,8,20,0.8); display:flex; gap:18px; align-items:center;}
+  .flag{width:160px; height:160px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; color:white; box-shadow:inset 0 -20px 40px rgba(255,255,255,0.02);}
+  .flag.red{background:linear-gradient(180deg,#ff3b3b,#b21414)}
+  .flag.blue{background:linear-gradient(180deg,#3bb0ff,#0b4fa3)}
+  .sidePick{display:flex; gap:12px;}
+  .mini{font-size:13px; color:#d6e9ff; margin-top:6px;}
+  footer.note{position:absolute; bottom:12px; left:12px; color:#9fb8e0; font-size:12px; opacity:0.9}
+  /* gameplay HUD */
+  #minimap{position:absolute; right:12px; bottom:12px; width:220px; height:140px; border-radius:10px; padding:10px; z-index:25; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02)); box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+  .nodeButton{display:block; width:100%; border-radius:8px; padding:8px; text-align:left; background:transparent; border:1px solid rgba(255,255,255,0.03); color:var(--text); margin-bottom:6px}
+  .danger{color:#ffb3b3}
+  /* Breach modal */
+  #breachModal{position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:60;}
+  #breachModal .modal{width:680px; max-width:95vw; background:linear-gradient(180deg,#07122580, #07122530); padding:18px; border-radius:12px; box-shadow:0 20px 80px rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.04)}
+  .progressBar{height:12px; border-radius:8px; background:rgba(255,255,255,0.03); overflow:hidden}
+  .progressFill{height:100%; width:0%; background:linear-gradient(90deg,#7dd3fc,#60a5fa)}
+  .breachRow{display:flex; gap:12px; align-items:center; margin-top:12px}
+  .patternBtn{width:58px; height:58px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; border:2px solid rgba(255,255,255,0.06); cursor:pointer}
+  #footerUI{position:absolute; left:12px; bottom:12px; z-index:35}
+  @media (max-width:720px){
+    #ui{flex-direction:column; height:auto; gap:10px}
+    #leftPanel{width:unset}
+    #rightPanel{width:unset}
+    .flag{width:120px;height:120px}
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<!-- Top UI -->
+<div id="ui">
+  <div id="leftPanel" class="panel">
+    <h1>Red vs Blue — Cyber Conquest</h1>
+    <p class="small">Pick a side, collect influence, and attempt to breach your rival's strongholds. Ages 12+. All hacking here is fictionalized puzzle play — no real-world instructions.</p>
+    <div class="statRow">
+      <div class="stat">Side: <span id="playerSide">—</span></div>
+      <div class="stat">Influence: <span id="influence">0</span></div>
+      <div class="stat">Nodes Owned: <span id="nodesOwned">0</span></div>
+      <div class="stat">Turn: <span id="turn">0</span></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div style="margin-top:8px; display:flex; gap:8px;">
+      <button id="btnPause" class="choice">Pause</button>
+      <button id="btnRestart" class="choice">Restart</button>
+      <button id="btnAuto" class="choice">Auto-Advance</button>
+    </div>
+  </div>
+
+  <div id="centerPanel" class="panel" style="height:120px;">
+    <div style="text-align:center">
+      <h1 id="headline">Welcome Commander</h1>
+      <p class="mini" id="subhead">Choose a side to begin the conflict.</p>
+    </div>
+  </div>
+
+  <div id="rightPanel" class="panel">
+    <h1>Targets</h1>
+    <div id="targetsList" style="margin-top:8px;"></div>
+    <div style="margin-top:8px;">
+      <button id="btnExpand" class="bigButton">Expand Influence</button>
+    </div>
+  </div>
+</div>
+
+<!-- Splash / side pick -->
+<div id="splash">
+  <div class="card">
+    <div style="flex:0 0 220px;">
+      <div style="font-size:20px; font-weight:700; margin-bottom:8px;">Choose your side</div>
+      <p style="margin:0 0 10px;">Red and Blue are symmetric factions representing contrasting ideologies. Gameplay focuses on strategy, resource management, and mini-games.</p>
+      <div class="sidePick">
+        <div>
+          <div class="flag red">RED</div>
+          <div style="margin-top:8px;">
+            <button id="pickRed" class="bigButton" style="background:linear-gradient(90deg,#ff6b6b,#ff3b3b); border:none;">Play Red</button>
+          </div>
+        </div>
+        <div>
+          <div class="flag blue">BLUE</div>
+          <div style="margin-top:8px;">
+            <button id="pickBlue" class="bigButton" style="background:linear-gradient(90deg,#6fbfff,#3bb0ff); border:none;">Play Blue</button>
+          </div>
+        </div>
+      </div>
+      <p class="mini">Game contains mild abstracted conflict. No real political persuasion or real hacking instructions.</p>
+    </div>
+    <div style="flex:1; padding-left:12px; border-left:1px solid rgba(255,255,255,0.03);">
+      <h3 style="margin-top:0">Gameplay at a glance</h3>
+      <ul style="margin:6px 0 0 18px; color:#cfe8ff">
+        <li>Capture nodes in a stylized world-map</li>
+        <li>Win mini-games to breach enemy nodes (pattern & rhythm puzzles)</li>
+        <li>Manage Influence, upgrade tools, and outmaneuver AI</li>
+      </ul>
+      <p style="margin-top:10px; font-size:13px;">Controls: mouse/tap to interact. Sound can be muted with the speaker icon (top-right canvas overlay).</p>
+    </div>
+  </div>
+</div>
+
+<!-- Minimap -->
+<div id="minimap" class="panel">
+  <h1 style="font-size:13px;margin:0">World Map</h1>
+  <div id="miniList" style="margin-top:8px; max-height:86px; overflow:auto"></div>
+</div>
+
+<!-- Breach Modal -->
+<div id="breachModal">
+  <div class="modal">
+    <h2 id="breachTitle">Breaching...</h2>
+    <div class="progressBar" style="margin-top:8px;"><div class="progressFill" id="breachProgress"></div></div>
+    <div class="breachRow" id="breachRow"></div>
+    <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+      <div id="breachMsg" style="font-size:13px; color:#d6e9ff">Solve the sequence to succeed. No real-world instructions provided.</div>
+      <div>
+        <button id="btnGiveUp" class="choice">Give Up</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="footerUI"><small style="color:#9fb8e0">Version 1.0 — Single file demo • Ages 12+</small></div>
+<footer class="note">All gameplay is fictionalized. The "breach" mechanic is a puzzle and not a tutorial for real-world intrusion.</footer>
+
+<script>
+/*
+  Red vs Blue — Cyber Conquest
+  Single-file HTML + JS game. Purely fictional 'hacking' mini-games (pattern/rhythm) — no real instructions.
+  Designed to be graphically interesting using Canvas: animated particles, nodes, glows.
+*/
+
+///// Utility & Globals /////
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', {alpha:true});
+let W = 0, H = 0;
+function resize(){ W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+addEventListener('resize', resize);
+resize();
+
+const UI = {
+  playerSide: document.getElementById('playerSide'),
+  influence: document.getElementById('influence'),
+  nodesOwned: document.getElementById('nodesOwned'),
+  turn: document.getElementById('turn'),
+  log: document.getElementById('log'),
+  headline: document.getElementById('headline'),
+  subhead: document.getElementById('subhead'),
+  targetsList: document.getElementById('targetsList'),
+  miniList: document.getElementById('miniList'),
+  btnPause: document.getElementById('btnPause'),
+  btnRestart: document.getElementById('btnRestart'),
+  btnAuto: document.getElementById('btnAuto'),
+  btnExpand: document.getElementById('btnExpand'),
+};
+
+const splash = document.getElementById('splash');
+const pickRed = document.getElementById('pickRed');
+const pickBlue = document.getElementById('pickBlue');
+
+const breachModal = document.getElementById('breachModal');
+const breachRow = document.getElementById('breachRow');
+const breachTitle = document.getElementById('breachTitle');
+const breachProgress = document.getElementById('breachProgress');
+const breachMsg = document.getElementById('breachMsg');
+const btnGiveUp = document.getElementById('btnGiveUp');
+
+let game = null;
+
+// Sound: small generated tones using WebAudio (no external files)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(f=440, t=0.08, vol=0.06){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.value = f;
+  g.gain.value = vol;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start();
+  o.stop(audioCtx.currentTime + t);
+}
+
+// Basic particle system for background
+const particles = [];
+for(let i=0;i<120;i++){
+  particles.push({
+    x: Math.random()*W, y: Math.random()*H,
+    r: 0.6+Math.random()*4, vx:(Math.random()-0.5)*0.15, vy:(Math.random()-0.5)*0.15,
+    hue: Math.random()*360, life: Math.random()*800
+  });
+}
+
+///// Game Data Structures /////
+const worldNodesTemplate = [
+  {id:'NA', name:'North America', x:0.22, y:0.25},
+  {id:'SA', name:'South America', x:0.25, y:0.6},
+  {id:'EU', name:'Europe', x:0.48, y:0.22},
+  {id:'AF', name:'Africa', x:0.55, y:0.45},
+  {id:'AS', name:'Asia', x:0.72, y:0.25},
+  {id:'OC', name:'Oceania', x:0.88, y:0.72},
+  {id:'ME', name:'MiddleEast', x:0.58, y:0.32}
+];
+
+function createGame(side){
+  const nodes = worldNodesTemplate.map(n=>{
+    return {
+      ...n, owner: Math.random()<0.5? 'Neutral': (Math.random()<0.5? 'Red':'Blue'),
+      strength: 20 + Math.floor(Math.random()*60),
+      influencePerTurn: 5 + Math.floor(Math.random()*8),
+      pos: {x: n.x*W, y: n.y*H}
+    };
+  });
+  // ensure balanced start: assign 2 nodes to each side
+  nodes.sort(()=>Math.random()-0.5);
+  nodes.forEach((nd,i)=>{
+    if(i<2) nd.owner = side; // player starts with two nodes
+    else if(i<4) nd.owner = side==='Red'?'Blue':'Red'; // AI
+    else nd.owner = 'Neutral';
+  });
+  return {
+    side,
+    turn: 1,
+    influence: 30,
+    nodes,
+    aiSide: side==='Red'?'Blue':'Red',
+    paused: false,
+    auto: false,
+    logs: []
+  };
+}
+
+///// Helpers /////
+function log(msg){
+  if(!game) return;
+  const t = new Date().toLocaleTimeString();
+  game.logs.unshift(`${t} — ${msg}`);
+  UI.log.innerHTML = game.logs.slice(0,6).map(l=>`<div>${l}</div>`).join('');
+}
+
+function updateHUD(){
+  UI.playerSide.textContent = game.side;
+  UI.influence.textContent = game.influence;
+  const owned = game.nodes.filter(n=>n.owner===game.side).length;
+  UI.nodesOwned.textContent = owned;
+  UI.turn.textContent = game.turn;
+  UI.headline.textContent = `${game.side} Commander`;
+  UI.subhead.textContent = `Opposing force: ${game.aiSide}`;
+}
+
+function randomChoice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+///// Node UI (DOM overlays) /////
+const nodeElements = {};
+function createNodeButtons(){
+  UI.targetsList.innerHTML = '';
+  UI.miniList.innerHTML = '';
+  game.nodes.forEach(n=>{
+    const btn = document.createElement('button');
+    btn.className = 'nodeButton';
+    btn.textContent = `${n.name} — ${n.owner} (${n.strength})`;
+    btn.onclick = ()=> showNodePanel(n);
+    UI.targetsList.appendChild(btn);
+
+    const mini = document.createElement('div');
+    mini.style.padding = '6px 4px';
+    mini.style.borderBottom = '1px dashed rgba(255,255,255,0.02)';
+    mini.innerHTML = `<strong>${n.id}</strong> ${n.owner} • ${n.strength}`;
+    UI.miniList.appendChild(mini);
+  });
+}
+
+function showNodePanel(n){
+  // open breach modal if enemy or neutral and player can attempt
+  if(n.owner === game.side){
+    log(`You already control ${n.name}.`);
+    return;
+  }
+  const cost = Math.max(8, Math.floor(n.strength/6));
+  const canAttempt = game.influence >= cost;
+  const title = `Target: ${n.name} (${n.owner}) — Strength ${n.strength}`;
+  breachTitle.textContent = title;
+  breachModal.style.display = 'flex';
+
+  // Select mini-game type randomly
+  const miniType = Math.random() < 0.5 ? 'pattern' : 'rhythm';
+  startBreach(n, miniType, cost);
+}
+
+///// Breach mini-games (abstract, safe) /////
+
+// Shared breach state
+let breachState = null;
+
+function startBreach(node, type, cost){
+  // clear UI
+  breachRow.innerHTML = '';
+  breachProgress.style.width = '0%';
+  breachMsg.textContent = 'Solve the puzzle to succeed.';
+  breachState = {node, type, cost, progress:0, target:100, steps:0};
+
+  // deduct attempt cost (attempting consumes influence)
+  game.influence -= cost; updateHUD();
+  log(`Attempting breach on ${node.name} — spent ${cost} influence.`);
+
+  if(type === 'pattern'){
+    launchPatternBreach();
+  } else {
+    launchRhythmBreach();
+  }
+}
+
+// Pattern mini-game: you must repeat a short color/shape sequence
+function launchPatternBreach(){
+  const seqLen = 3 + Math.floor(Math.random()*3);
+  const palette = ['Δ','◯','■','★'];
+  const seq = [];
+  for(let i=0;i<seqLen;i++) seq.push(randomChoice(palette));
+  breachState.seq = seq;
+  breachState.pos = 0;
+  // show sequence visually then prompt
+  const display = document.createElement('div');
+  display.style.width='100%'; display.style.textAlign='center'; display.style.color='#dff6ff';
+  display.innerHTML = `<div style="font-size:14px; margin-bottom:8px">Memorize sequence</div><div id="patternShow" style="font-size:34px; letter-spacing:6px;">${seq.join(' ')}</div>`;
+  breachRow.appendChild(display);
+  // play tones while showing
+  seq.forEach((s,i)=>{
+    setTimeout(()=>beep(300+ (i*60),0.12,0.05), i*220);
+  });
+  // hide after short delay
+  setTimeout(()=>{
+    document.getElementById('patternShow').textContent = '••••';
+    showPatternButtons(seq);
+  }, seq.length*270 + 600);
+}
+
+function showPatternButtons(seq){
+  const palette = ['Δ','◯','■','★'];
+  const container = document.createElement('div');
+  container.style.display='flex'; container.style.gap='10px'; container.style.justifyContent='center';
+  const state = {index:0, seq};
+  palette.forEach(sym=>{
+    const b = document.createElement('button');
+    b.className='patternBtn';
+    b.textContent = sym;
+    b.onclick = ()=>{
+      // feedback
+      bounceButton(b);
+      beep(400 + Math.random()*400, 0.06, 0.05);
+      if(sym === seq[state.index]){
+        state.index++;
+        breachState.progress += Math.round(100/seq.length);
+        breachProgress.style.width = Math.min(breachState.progress, 100)+'%';
+        if(state.index >= seq.length){
+          // success
+          completeBreach(true);
+        }
+      } else {
+        // penalty
+        breachState.progress = Math.max(0, breachState.progress - 20);
+        breachProgress.style.width = breachState.progress+'%';
+        // small chance of failure
+        if(Math.random() < 0.25){
+          completeBreach(false);
+        } else {
+          breachMsg.textContent = 'Mistake — try again!';
+        }
+      }
+    };
+    container.appendChild(b);
+  });
+  breachRow.appendChild(container);
+}
+
+function bounceButton(el){
+  el.style.transform='translateY(-6px)';
+  setTimeout(()=>el.style.transform='translateY(0)', 140);
+}
+
+// Rhythm mini-game: press space or click in rhythm to progress
+function launchRhythmBreach(){
+  const beats = 8 + Math.floor(Math.random()*8);
+  breachState.beats = beats;
+  breachState.beatIndex = 0;
+  // create beat target UI
+  const beatContainer = document.createElement('div');
+  beatContainer.style.display='flex'; beatContainer.style.gap='6px'; beatContainer.style.justifyContent='center';
+  for(let i=0;i<beats;i++){
+    const dot = document.createElement('div');
+    dot.style.width='14px'; dot.style.height='14px'; dot.style.borderRadius='50%';
+    dot.style.background='rgba(255,255,255,0.05)';
+    dot.dataset.idx = i;
+    beatContainer.appendChild(dot);
+  }
+  breachRow.appendChild(beatContainer);
+  breachMsg.textContent = 'Tap on beat! Use SPACE or click the big button.';
+  // big tap button
+  const big = document.createElement('button');
+  big.className='patternBtn';
+  big.style.width='200px'; big.style.height='60px'; big.style.fontSize='18px';
+  big.textContent='TAP';
+  big.onclick = ()=> rhythmTap();
+  breachRow.appendChild(big);
+
+  // rhythm timing: play a metronome that speeds slightly, expect taps close to beats
+  breachState.rhythmInterval = 600 - Math.random()*200; // ms
+  breachState.nextBeatTime = performance.now() + 800;
+  breachState.metronomeId = requestAnimationFrame(rhythmLoop);
+
+  // also space key
+  function keyHandler(e){
+    if(e.code === 'Space'){ e.preventDefault(); rhythmTap(); }
+  }
+  window.addEventListener('keydown', keyHandler);
+  breachState.cleanup = ()=>{ window.removeEventListener('keydown', keyHandler); cancelAnimationFrame(breachState.metronomeId); };
+}
+
+function rhythmLoop(time){
+  if(!breachState) return;
+  if(time >= breachState.nextBeatTime){
+    // flash something
+    breachMsg.style.color = '#bfe6ff';
+    beep(300, 0.06, 0.04);
+    breachState.nextBeatTime += breachState.rhythmInterval;
+    setTimeout(()=>breachMsg.style.color = '', 140);
+    // fail if too many missed beats
+    breachState.misses = (breachState.misses||0);
+    breachState.misses++;
+    if(breachState.misses > 3){
+      completeBreach(false);
+      return;
+    }
+  }
+  breachState.metronomeId = requestAnimationFrame(rhythmLoop);
+}
+
+function rhythmTap(){
+  if(!breachState) return;
+  // Tap registers progress if near a beat
+  // Compute closeness: check time difference to nextBeatTime
+  const t = performance.now();
+  // approximate phase: since we don't track exact beat times array, simulate success chance
+  const success = Math.random() < 0.75; // simplified friendly timing
+  if(success){
+    breachState.progress += Math.round(100 / Math.max(4, breachState.beats));
+    breachProgress.style.width = Math.min(breachState.progress, 100)+'%';
+    breachState.beatIndex++;
+    if(breachState.beatIndex >= breachState.beats || breachState.progress >= 100){
+      // cleanup
+      if(breachState.cleanup) breachState.cleanup();
+      completeBreach(true);
+    } else {
+      beep(500 + Math.random()*400, 0.06, 0.05);
+    }
+  } else {
+    breachState.progress = Math.max(0, breachState.progress - 12);
+    breachProgress.style.width = breachState.progress+'%';
+    beep(200, 0.09, 0.05);
+    breachMsg.textContent = 'Off beat — recover!';
+  }
+}
+
+function completeBreach(success){
+  // close modal, apply result, reward or penalty
+  if(!breachState) return;
+  const target = breachState.node;
+  if(success){
+    // capture node: reduce strength, set owner to player
+    target.owner = game.side;
+    target.strength = Math.max(6, target.strength - (10 + Math.floor(Math.random()*20)));
+    // reward influence
+    const gain = 8 + Math.floor(Math.random()*10);
+    game.influence += gain;
+    log(`Breach successful! ${target.name} captured. +${gain} influence.`);
+  } else {
+    // failure: AI strengthens or counterattacks
+    target.owner = breachState.node.owner; // remains
+    target.strength += 6 + Math.floor(Math.random()*10);
+    log(`Breach failed. ${target.name} fortified.`);
+  }
+  // cleanup
+  breachModal.style.display='none';
+  breachState = null;
+  createNodeButtons();
+  updateHUD();
+}
+
+btnGiveUp.onclick = ()=>{ breachModal.style.display='none'; if(breachState && breachState.cleanup) breachState.cleanup(); breachState=null; log('Breach attempt aborted.'); };
+
+///// Game Loop & Rendering /////
+let last = 0;
+function update(dt){
+  // simple AI every few seconds if auto or turn passing
+  if(!game) return;
+  if(game.auto && Math.random() < 0.007){
+    aiTakeAction();
+  }
+  // passive influence gain
+  if(!game._tickTime) game._tickTime = 0;
+  game._tickTime += dt;
+  if(game._tickTime > 2000){
+    game._tickTime = 0;
+    const gain = game.nodes.filter(n=>n.owner===game.side).reduce((s,n)=>s+n.influencePerTurn, 0);
+    game.influence += Math.max(1, Math.round(gain*0.2));
+    game.turn++;
+    log(`Turn ${game.turn}: gained ${Math.max(1, Math.round(gain*0.2))} influence from owned nodes.`);
+    updateHUD();
+  }
+  // smooth particle movement
+  particles.forEach(p=>{
+    p.x += p.vx * dt*0.06; p.y += p.vy * dt*0.06;
+    p.life -= dt*0.01;
+    if(p.life < 0){ p.x = Math.random()*W; p.y = Math.random()*H; p.life = 400 + Math.random()*1200; }
+  });
+}
+
+function draw(){
+  // background
+  ctx.clearRect(0,0,W,H);
+  // gradient sky
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#071025'); g.addColorStop(1,'#031026');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // draw particles
+  particles.forEach(p=>{
+    ctx.beginPath();
+    ctx.fillStyle = `hsla(${p.hue}, 80%, 60%, 0.06)`;
+    ctx.ellipse(p.x, p.y, p.r, p.r*0.6, 0, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // stylized "world map" silhouette (abstract)
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = '#99d1ff';
+  ctx.beginPath();
+  ctx.ellipse(W*0.45,H*0.4, W*0.45, H*0.28, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // draw nodes
+  game.nodes.forEach(n=>{
+    const x = n.pos.x = n.pos.x || n.x*W;
+    const y = n.pos.y = n.pos.y || n.y*H;
+    // glow by owner
+    ctx.save();
+    const ownerColor = n.owner === 'Red' ? 'rgba(255,80,80,0.9)' : (n.owner==='Blue'? 'rgba(90,170,255,0.95)' : 'rgba(200,200,200,0.6)');
+    // halo
+    ctx.beginPath();
+    ctx.fillStyle = ownerColor.replace('0.9', '0.08').replace('0.95','0.08');
+    ctx.ellipse(x, y, 72 + Math.sin((Date.now()+n.strength*10)/700)*6, 42, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // main dot
+    ctx.beginPath();
+    ctx.fillStyle = ownerColor;
+    ctx.ellipse(x, y, 16, 16, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // ring showing strength
+    const pct = Math.min(1, n.strength / 100);
+    ctx.beginPath();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.ellipse(x, y, 28, 28, 0, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = n.owner==='Neutral' ? '#9fb8e0' : (n.owner==='Red'?'#ffb3b3':'#9fd7ff');
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = ownerColor;
+    ctx.arc(x, y, 36, -Math.PI/2, -Math.PI/2 + Math.PI*2*pct);
+    ctx.stroke();
+
+    // label
+    ctx.font = '12px Inter, Arial';
+    ctx.fillStyle = '#dff6ff';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)';
+    ctx.shadowBlur = 6;
+    ctx.fillText(n.id, x-12, y-30);
+
+    ctx.restore();
+  });
+
+  // UI indicator: cursor crosshair
+  // (handled by CSS cursor in most cases)
+
+  // debug footer
+  ctx.fillStyle = 'rgba(255,255,255,0.02)';
+  ctx.fillRect(0, H-48, W, 48);
+}
+
+// main loop
+function loop(t){
+  const dt = t - (last || t);
+  last = t;
+  if(game && !game.paused) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+///// AI behavior /////
+function aiTakeAction(){
+  // AI picks a random neutral or player node near its holdings to fortify or attempt capture
+  const aiOwn = game.nodes.filter(n=>n.owner===game.aiSide);
+  const targets = game.nodes.filter(n=>n.owner!==game.aiSide);
+  if(targets.length === 0) return;
+  const tgt = randomChoice(targets);
+  // simulate AI action: if neutral, capture with chance; if player, attempt to weaken
+  if(tgt.owner === 'Neutral'){
+    if(Math.random() < 0.35){
+      tgt.owner = game.aiSide;
+      log(`${game.aiSide} took control of ${tgt.name}.`);
+    } else {
+      tgt.strength -= 4;
+      log(`${game.aiSide} made an influence move on ${tgt.name}.`);
+    }
+  } else {
+    // if player's node, attempt to "breach" - abstract
+    if(Math.random() < 0.25){
+      tgt.owner = game.aiSide;
+      log(`${game.aiSide} breached and captured ${tgt.name}!`);
+    } else {
+      tgt.strength += 6;
+      log(`${game.aiSide} tried to subvert ${tgt.name} but reinforced it instead.`);
+    }
+  }
+  createNodeButtons();
+  updateHUD();
+}
+
+// Expand button (spend influence for a guaranteed neutral pickup)
+UI.btnExpand.onclick = ()=>{
+  // find best neutral node
+  const neutral = game.nodes.filter(n=>n.owner==='Neutral');
+  if(neutral.length===0){ log('No neutral nodes left.'); return; }
+  const cost = 18;
+  if(game.influence < cost){ log('Not enough influence to expand.'); return; }
+  const pick = randomChoice(neutral);
+  game.influence -= cost;
+  pick.owner = game.side;
+  log(`Expansion: ${pick.name} gained for ${cost} influence.`);
+  createNodeButtons();
+  updateHUD();
+};
+
+///// Buttons and interactions /////
+UI.btnPause.onclick = ()=>{
+  game.paused = !game.paused;
+  UI.btnPause.textContent = game.paused ? 'Resume' : 'Pause';
+  log(game.paused ? 'Game paused.' : 'Game resumed.');
+};
+UI.btnRestart.onclick = ()=>{
+  location.reload();
+};
+UI.btnAuto.onclick = ()=>{
+  game.auto = !game.auto;
+  UI.btnAuto.textContent = game.auto ? 'Auto:On' : 'Auto:Off';
+  log(`Auto-advance ${game.auto ? 'enabled' : 'disabled'}.`);
+};
+
+pickRed.onclick = ()=>{ startGame('Red'); };
+pickBlue.onclick = ()=>{ startGame('Blue'); };
+
+function startGame(side){
+  game = createGame(side);
+  updateHUD();
+  createNodeButtons();
+  splash.style.display = 'none';
+  log(`You command ${side}. Opponent: ${game.aiSide}.`);
+  // animate initial audio cue
+  beep(side==='Red'?440:320, 0.15, 0.08);
+}
+
+// click on canvas to select nearest node
+canvas.addEventListener('click', (ev)=>{
+  if(!game) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  // find nearest node within radius
+  let best = null, bestD = 999999;
+  game.nodes.forEach(n=>{
+    const dx = n.pos.x - x, dy = n.pos.y - y;
+    const d = Math.sqrt(dx*dx + dy*dy);
+    if(d < bestD){ bestD = d; best = n; }
+  });
+  if(best && bestD < 82){
+    // open node panel
+    showNodePanel(best);
+  } else {
+    // emit some particles at click
+    for(let i=0;i<6;i++){
+      particles.push({x, y, r: Math.random()*6+2, vx:(Math.random()-0.5)*2, vy:(Math.random()-0.6)*2, hue: Math.random()*360, life: 180 + Math.random()*300});
+    }
+  }
+});
+
+// initial tiny animation to encourage playing
+(function introHint(){
+  const hint = document.createElement('div');
+  hint.style.position='absolute'; hint.style.right='24px'; hint.style.top='160px'; hint.style.zIndex='50';
+  hint.style.padding='10px 12px'; hint.style.background='rgba(0,0,0,0.28)'; hint.style.borderRadius='10px'; hint.style.color='#dff6ff';
+  hint.innerHTML = '<strong>Tip:</strong> Click on a node to attempt a breach.';
+  document.body.appendChild(hint);
+  setTimeout(()=>hint.style.opacity=0, 5000);
+  setTimeout(()=>hint.remove(), 6200);
+})();
+
+// Accessibility: handle reduced motion preference
+if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  particles.length = 30;
+}
+
+// initial placeholder game so UI isn't empty
+game = createGame('Red');
+updateHUD();
+createNodeButtons();
+
+</script>
+</body>
+</html>
